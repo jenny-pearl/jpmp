@@ -13,11 +13,11 @@
 		(da)->count += 1;\
 	} while (0)
 
-#define LIMB_LIMIT 10000000000000000000
+#define LIMB_LIMIT 10000000000000000000ULL
 
 typedef struct {
-	uint32_t count;
-	uint32_t capacity;
+	int32_t count;
+	int32_t capacity;
 	uint64_t *items;
 } Limbs;
 
@@ -31,16 +31,34 @@ MP mp_init(uint64_t number)
 {
 	MP mp = {0};
 
-	da_append(&mp.wholes, number);
+	uint64_t temp = number % LIMB_LIMIT;
+	number = number / LIMB_LIMIT;
+
+	da_append(&mp.wholes, temp);
+
+	if (number) da_append(&mp.wholes, number);
+
 	return mp;
 }
 
 void mp_print(MP mp)
 {
-	for (int64_t i = 0; i < mp.wholes.count; i += 1)
+	if (mp.wholes.count <= 0) return;
+
+	printf("whole limbs count = %u\n", mp.wholes.count);
+
+	printf("%llu", mp.wholes.items[mp.wholes.count - 1]);
+
+	for (int64_t i = mp.wholes.count - 2; i >= 0; i -= 1) printf("%019llu", mp.wholes.items[i]);
+
+	printf("\n");
 }
 
 int main(void)
 {
+	MP mp = mp_init(8446744073709551615ULL);
+
+	mp_print(mp);
+
 	return 0;
 }
