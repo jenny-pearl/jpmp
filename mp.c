@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define da_append(da, item)\
 	do {\
@@ -13,7 +14,7 @@
 		(da)->count += 1;\
 	} while (0)
 
-#define LIMB_LIMIT 10000000000000000000ULL
+#define LIMB_LIMIT 1000000000000000000ULL
 
 typedef struct {
 	int32_t count;
@@ -45,20 +46,84 @@ void mp_print(MP mp)
 {
 	if (mp.wholes.count <= 0) return;
 
-	printf("whole limbs count = %u\n", mp.wholes.count);
-
-	printf("%llu", mp.wholes.items[mp.wholes.count - 1]);
-
-	for (int64_t i = mp.wholes.count - 2; i >= 0; i -= 1) printf("%019llu", mp.wholes.items[i]);
+	printf("%lu", mp.wholes.items[mp.wholes.count - 1]);
+	for (int64_t i = mp.wholes.count - 2; i >= 0; i -= 1) printf("%018lu", mp.wholes.items[i]);
 
 	printf("\n");
 }
 
+void mp_add(MP *one, MP two)
+{
+	int64_t limb_index = 0;
+
+	int64_t limb_count_1 = one->wholes.count;
+	int64_t limb_count_2 = two.wholes.count;
+
+	uint64_t carry = 0;
+	while (limb_index < limb_count_1 && limb_index < limb_count_2) {
+		uint64_t middle = one->wholes.items[limb_index] + two.wholes.items[limb_index];
+		middle += carry;
+		carry = middle / LIMB_LIMIT;
+		middle = middle % LIMB_LIMIT;
+
+		one->wholes.items[limb_index] = middle;
+
+		limb_index += 1;
+	}
+
+	if (limb_index < limb_count_2) {
+		while (limb_index < limb_count_2) {
+			uint64_t middle = two.wholes.items[limb_index] + carry;
+			carry = middle / LIMB_LIMIT;
+			middle = middle % LIMB_LIMIT;
+
+			da_append(&one->wholes, middle);
+
+			limb_index += 1;
+		}
+	}
+
+	if (carry != 0) {
+		da_append(&one->wholes, carry);
+	}
+}
+
+void mp_free(MP *mp)
+{
+	if (mp->wholes.items) free(mp->wholes.items);
+	if (mp->decimals.items) free(mp->decimals.items);
+
+	*mp = (MP){0};
+}
+
+MP mp_copy(MP mp)
+{
+	MP copy = mp;
+
+	copy.wholes.items = malloc(sizeof(uint64_t) * copy.wholes.capacity);
+	copy.decimals.items = malloc(sizeof(uint64_t) * copy.decimals.capacity);
+
+	memcpy(copy.wholes.items, mp.wholes.items, sizeof(uint64_t) * copy.wholes.count);
+	memcpy(copy.decimals.items, mp.decimals.items, sizeof(uint64_t) * copy.decimals.count);
+
+	return copy;
+}
+
 int main(void)
 {
-	MP mp = mp_init(8446744073709551615ULL);
+	MP one = mp_init(0);
+	MP two = mp_init(1);
 
-	mp_print(mp);
+	mp_print(one);
+	mp_print(two);
+
+	for (int64_t i = 0; i < 10000; i += 1) {
+		mp_add(&one, two);
+		mp_add(&two, one);
+	}
+
+	mp_print(one);
+	mp_print(two);
 
 	return 0;
 }
