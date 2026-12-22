@@ -28,16 +28,24 @@ typedef struct {
 } MP;
 // its going to be only positive for now
 
-MP mp_init(uint64_t number)
+MP mp_init(char *format)
 {
 	MP mp = {0};
 
-	uint64_t temp = number % LIMB_LIMIT;
-	number = number / LIMB_LIMIT;
+	int64_t dot = 0;
 
-	da_append(&mp.wholes, temp);
+	while (format[dot] != '.' && format[dot] != '\0') dot += 1;
 
-	if (number) da_append(&mp.wholes, number);
+	int64_t number = 0;
+
+	for (int64_t index = 1; i <= dot; i += 1) {
+		number *= 10;
+		number += format[dot - 1 - i] - '0';
+
+		if (i % 18 == 0) da_append(&mp.wholes, number);
+	}
+
+	if (format[dot] != '.') return mp;
 
 	return mp;
 }
@@ -56,11 +64,8 @@ void mp_add(MP *one, MP two)
 {
 	int64_t limb_index = 0;
 
-	int64_t limb_count_1 = one->wholes.count;
-	int64_t limb_count_2 = two.wholes.count;
-
 	uint64_t carry = 0;
-	while (limb_index < limb_count_1 && limb_index < limb_count_2) {
+	while (limb_index < one->wholes.count && limb_index < two.wholes.count) {
 		uint64_t middle = one->wholes.items[limb_index] + two.wholes.items[limb_index];
 		middle += carry;
 		carry = middle / LIMB_LIMIT;
@@ -71,8 +76,8 @@ void mp_add(MP *one, MP two)
 		limb_index += 1;
 	}
 
-	if (limb_index < limb_count_2) {
-		while (limb_index < limb_count_2) {
+	if (limb_index < two.wholes.count) {
+		while (limb_index < two.wholes.count) {
 			uint64_t middle = two.wholes.items[limb_index] + carry;
 			carry = middle / LIMB_LIMIT;
 			middle = middle % LIMB_LIMIT;
