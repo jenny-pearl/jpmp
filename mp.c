@@ -2,6 +2,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
+
+#define MIN(x, y) ((x) < (y) ? (x) : (y))
 
 #define da_append(da, item)\
 	do {\
@@ -28,6 +31,22 @@ typedef struct {
 } MP;
 // its going to be only positive for now
 
+int64_t powi(int64_t base, int64_t pow)
+{
+	int64_t number = 1;
+
+	if (pow <= 0) {
+		return 1;
+	}
+
+	while (pow > 0) {
+		number *= base;
+		pow -= 1;
+	}
+
+	return number;
+}
+
 MP mp_init(char *format)
 {
 	MP mp = {0};
@@ -51,10 +70,27 @@ MP mp_init(char *format)
 	}
 
 	if (number != 0) da_append(&mp.wholes, number);
+	if (format[dot] != '.') return mp;
 
 	number = 0;
+	int64_t i = 0;
 
-	if (format[dot] != '.') return mp;
+	while (format[dot + 1 + i] != '\0') {
+		number *= 10;
+		number += format[dot + 1 + i] - '0';
+
+		if (i != 0 && i % 17 == 0) {
+			da_append(&mp.decimals, number);
+			number = 0;
+		}
+
+		i += 1;
+	}
+
+	if (number != 0) {
+		number *= powi(10, 18 - (i % 18));
+		da_append(&mp.decimals, number);
+	}
 
 	return mp;
 }
@@ -65,15 +101,38 @@ void mp_print(MP mp)
 
 	printf("%lu", mp.wholes.items[mp.wholes.count - 1]);
 	for (int64_t i = mp.wholes.count - 2; i >= 0; i -= 1) printf("%018lu", mp.wholes.items[i]);
+	printf(".");
+	for (int64_t i = 0; i < mp.decimals.count; i += 1) printf("%lu", mp.decimals.items[i]);
 
 	printf("\n");
 }
 
 void mp_add(MP *one, MP two)
 {
-	int64_t limb_index = 0;
+	int64_t limb_index = one->decimals.count;
 
+	if (limb_index < two.decimals.count) {
+		while (limb_index < two.decimals.count) {
+			da_append(&one->decimals, two.decimals.items[limb_index]);
+			limb_index += 1;
+		}
+	}
+
+	limb_index = one->decimals.count - 1;
 	uint64_t carry = 0;
+
+	while (limb_index >= 0) {
+		uint64_t middle = one->decimals.items[limb_index] + two.decimals.items[limb_index] + carry;
+		carry = middle / LIMB_LIMIT;
+		middle %= LIMB_LIMIT;
+
+		one->decimals.items[limb_index] = middle;
+
+		limb_index -= 1;
+	}
+
+	limb_index = 0;
+
 	while (limb_index < one->wholes.count && limb_index < two.wholes.count) {
 		uint64_t middle = one->wholes.items[limb_index] + two.wholes.items[limb_index];
 		middle += carry;
@@ -125,9 +184,14 @@ MP mp_copy(MP mp)
 
 int main(void)
 {
-	MP one = mp_init("1234567890123456789");
+	MP one = mp_init("12.21");
+	MP two = mp_init("23.32");
 
-	printf("one limbs = %d\n", one.wholes.count);
+	mp_print(one);
+	mp_print(two);
+
+	mp_add(&one, two);
+
 	mp_print(one);
 
 	return 0;
