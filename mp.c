@@ -37,13 +37,22 @@ MP mp_init(char *format)
 	while (format[dot] != '.' && format[dot] != '\0') dot += 1;
 
 	int64_t number = 0;
+	int64_t digit_value = 1;
 
-	for (int64_t index = 1; i <= dot; i += 1) {
-		number *= 10;
-		number += format[dot - 1 - i] - '0';
+	for (int64_t i = 0; i < dot; i += 1) {
+		number += (format[dot - 1 - i] - '0') * digit_value;
+		digit_value *= 10;
 
-		if (i % 18 == 0) da_append(&mp.wholes, number);
+		if (i != 0 && i % 17 == 0) {
+			da_append(&mp.wholes, number);
+			number = 0;
+			digit_value = 1;
+		}
 	}
+
+	if (number != 0) da_append(&mp.wholes, number);
+
+	number = 0;
 
 	if (format[dot] != '.') return mp;
 
@@ -116,19 +125,10 @@ MP mp_copy(MP mp)
 
 int main(void)
 {
-	MP one = mp_init(0);
-	MP two = mp_init(1);
+	MP one = mp_init("1234567890123456789");
 
+	printf("one limbs = %d\n", one.wholes.count);
 	mp_print(one);
-	mp_print(two);
-
-	for (int64_t i = 0; i < 10000; i += 1) {
-		mp_add(&one, two);
-		mp_add(&two, one);
-	}
-
-	mp_print(one);
-	mp_print(two);
 
 	return 0;
 }
